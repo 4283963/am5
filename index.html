@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星际挖矿 - Stellar Mining</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a1a;
+    color: #e0e0e0;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #game-wrapper {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  #canvas-container {
+    position: relative;
+    border: 2px solid #3a3a5c;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(80, 80, 200, 0.15);
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+  }
+  #panel {
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel-section {
+    background: #12122a;
+    border: 1px solid #2a2a4c;
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .panel-section h3 {
+    color: #7a7aff;
+    font-size: 13px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .stat-label { color: #8888aa; }
+  .stat-value { color: #ffffff; font-weight: bold; }
+  .stat-value.hp { color: #ff6666; }
+  .stat-value.ore { color: #ffcc44; }
+  .stat-value.miners { color: #44ccff; }
+  .tool-btn {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 6px;
+    background: #1a1a3a;
+    border: 1px solid #3a3a6c;
+    border-radius: 6px;
+    color: #ccccdd;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+  .tool-btn:hover { background: #2a2a5a; border-color: #5a5a9c; }
+  .tool-btn.active {
+    background: #2a2a6a;
+    border-color: #7a7aff;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(100, 100, 255, 0.3);
+  }
+  .tool-btn .key {
+    display: inline-block;
+    background: #333366;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    font-size: 11px;
+    color: #aaaacc;
+  }
+  #toast {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 60, 60, 0.9);
+    color: white;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 10;
+  }
+  #toast.show { opacity: 1; }
+  #game-over-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    z-index: 20;
+  }
+  #game-over-overlay.show { display: flex; }
+  #game-over-overlay h2 {
+    color: #ff4444;
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  #game-over-overlay p {
+    color: #ccccdd;
+    font-size: 16px;
+    margin-bottom: 20px;
+  }
+  #restart-btn {
+    padding: 10px 30px;
+    background: #3a3a7c;
+    border: 1px solid #6a6aff;
+    border-radius: 6px;
+    color: white;
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #restart-btn:hover { background: #4a4a9c; }
+  .instructions {
+    font-size: 11px;
+    color: #666688;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="canvas-container">
+    <canvas id="gameCanvas" width="640" height="640"></canvas>
+    <div id="toast"></div>
+    <div id="game-over-overlay">
+      <h2>基地损毁</h2>
+      <p id="final-score">运送矿石: 0</p>
+      <button id="restart-btn">重新开始</button>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div class="panel-section">
+      <h3>基地状态</h3>
+      <div class="stat-row">
+        <span class="stat-label">生命值</span>
+        <span class="stat-value hp" id="hp-val">100</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">运送矿石</span>
+        <span class="stat-value ore" id="ore-val">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">矿车数量</span>
+        <span class="stat-value miners" id="miners-val">0</span>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>工具栏</h3>
+      <button class="tool-btn active" data-tool="track">
+        <span class="key">1</span>铺设轨道
+      </button>
+      <button class="tool-btn" data-tool="erase">
+        <span class="key">2</span>删除轨道
+      </button>
+      <button class="tool-btn" data-tool="miner">
+        <span class="key">3</span>部署矿车
+      </button>
+    </div>
+
+    <div class="panel-section">
+      <h3>操作说明</h3>
+      <div class="instructions">
+        左键点击/拖拽：使用当前工具<br>
+        数字键1-3：切换工具<br>
+        铺设轨道连接出矿点与基地<br>
+        部署矿车后自动沿轨道行驶<br>
+        矿车碰撞会扣除基地生命值
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="grid.js"></script>
+<script src="miner.js"></script>
+<script src="game.js"></script>
+
+</body>
+</html>
